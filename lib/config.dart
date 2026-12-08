@@ -19,8 +19,10 @@ class SalesbotConfig {
   /// Messages of a public channel, `services/` relative.
   static const historyEndpoint = 'chat/publichistory.json';
 
+  static var channelType =
+      'agentonboarding'; // overridden by connectpublic.xconf
   /// Scenario the agent starts the conversation in.
-  static const scenario = 'eme_chatbot';
+  static const scenario = 'eme_chatbot_welcome_menu';
 
   /// Name shown in the chat header.
   static const botName = String.fromEnvironment(

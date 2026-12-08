@@ -45,7 +45,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final channelId = await ChatSocketService().connectChat(
       null,
       endpoint: SalesbotConfig.connectEndpoint,
-      params: {'currentscenario': SalesbotConfig.scenario, ...?params},
+      params: {
+        'channeltype': SalesbotConfig.channelType,
+        'currentscenario': SalesbotConfig.scenario,
+        'functionname': 'eme_chatbot_welcome_menu',
+        ...?params,
+      },
     );
     if (!mounted) return;
     if (channelId != _channelId) {
