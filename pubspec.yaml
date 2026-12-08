@@ -14,8 +14,9 @@ dependencies:
   eme_app_sdk:
     path: ../eme-app-sdk
   flutter_riverpod: ^3.5.0
-  google_fonts: ^8.2.1
+  google_fonts: ^9.0.0
   flutter_quill: ^11.6.0
+  material_ui: ^1.12.0
 
 dev_dependencies:
   flutter_test:

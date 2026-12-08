@@ -1,7 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:eme_app_sdk/eme_app_sdk.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -44,12 +45,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final channelId = await ChatSocketService().connectChat(
       null,
       endpoint: SalesbotConfig.connectEndpoint,
-      params: {
-        'fromuser': SalesbotConfig.guestId,
-        'user': SalesbotConfig.guestId,
-        'currentscenario': SalesbotConfig.scenario,
-        ...?params,
-      },
+      params: {'currentscenario': SalesbotConfig.scenario, ...?params},
     );
     if (!mounted) return;
     if (channelId != _channelId) {
@@ -89,9 +85,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _loadChatHistory(String channelId, {bool scroll = true}) async {
     try {
-      final history = await ref
-          .read(apiServiceProvider)
-          .fetchUserChatMessages(channelId);
+      final history = await _fetchHistory(channelId);
       if (!mounted) return;
       if (history.isNotEmpty) {
         // Chronological, so the latest messages end up at the bottom.
@@ -110,10 +104,31 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  /// Messages of the public channel. The signed-in API does not apply: there
+  /// is no login, so this asks the public history endpoint.
+  Future<List<ChatMessage>> _fetchHistory(String channelId) async {
+    final base = OpenI.instance!.settings.mediadb.replaceAll(
+      RegExp(r'/+$'),
+      '',
+    );
+    final response = await DioUtil.dio.get(
+      '$base/services/${SalesbotConfig.historyEndpoint}',
+      queryParameters: {'channel': channelId},
+    );
+    dynamic data = response.data;
+    if (data is String && data.trim().isNotEmpty) data = jsonDecode(data);
+    final list = data is Map
+        ? (data['messages'] as List?) ?? const []
+        : const [];
+    return list
+        .map((m) => ChatMessage.fromJson(Map<String, dynamic>.from(m as Map)))
+        .toList();
+  }
+
   Future<void> _connectSocket(String channelId) async {
     await ChatSocketService().connect(
       channel: channelId,
-      userId: SalesbotConfig.guestId,
+      userId: SalesbotConfig.userId,
     );
     _socketSubscription?.cancel();
     _socketSubscription = ChatSocketService().messageStream.listen((
@@ -211,7 +226,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (ChatSocketService().isConnected && _channelId.isNotEmpty) {
         ChatSocketService().sendMessage(
           message: text,
-          user: SalesbotConfig.guestId,
+          user: SalesbotConfig.userId,
           channel: _channelId,
           command: 'messagereceived',
         );
@@ -239,9 +254,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         customKeys: {'channelId': _channelId, 'link': link},
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not open: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not open: $e')));
     }
   }
 
@@ -455,9 +469,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               if (!isMe) ...[
                 CircleAvatar(
                   radius: 14,
-                  backgroundColor: _avatarColor.withValues(
-                    alpha: 0.2,
-                  ),
+                  backgroundColor: _avatarColor.withValues(alpha: 0.2),
                   child: Text(
                     _avatarInitials,
                     style: GoogleFonts.plusJakartaSans(
@@ -715,9 +727,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       decoration: BoxDecoration(
         color: _avatarColor.withValues(alpha: isDark ? 0.15 : 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: _avatarColor.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: _avatarColor.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -726,11 +736,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.waving_hand_rounded,
-                size: 16,
-                color: _avatarColor,
-              ),
+              Icon(Icons.waving_hand_rounded, size: 16, color: _avatarColor),
               const SizedBox(width: 6),
               Text(
                 'WELCOME',

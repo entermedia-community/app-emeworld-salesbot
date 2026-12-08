@@ -1,5 +1,3 @@
-import 'dart:math';
-
 /// Build-time settings. Override with `--dart-define=NAME=value`.
 class SalesbotConfig {
   static const siteRoot = String.fromEnvironment(
@@ -16,10 +14,13 @@ class SalesbotConfig {
 
   /// Endpoint under `services/` that opens the bot's chat channel. Fixed;
   /// only [siteRoot] changes between deployments.
-  static const connectEndpoint = 'chat/connectmyeme.json';
+  static const connectEndpoint = 'chat/connectpublic.json';
+
+  /// Messages of a public channel, `services/` relative.
+  static const historyEndpoint = 'chat/publichistory.json';
 
   /// Scenario the agent starts the conversation in.
-  static const scenario = 'my_eme_welcome_menu';
+  static const scenario = 'eme_chatbot';
 
   /// Name shown in the chat header.
   static const botName = String.fromEnvironment(
@@ -27,9 +28,7 @@ class SalesbotConfig {
     defaultValue: 'EME Sales',
   );
 
-  /// Id the visitor chats as. There is no login, so a random guest id is
-  /// made once per app run unless `GUEST_ID` pins one.
-  static final String guestId = const String.fromEnvironment('GUEST_ID').isNotEmpty
-      ? const String.fromEnvironment('GUEST_ID')
-      : 'guest-${Random().nextInt(1 << 32).toRadixString(36)}';
+  /// Everyone chats as the shared `anonymous` user; there is no login. The
+  /// server keeps visitors apart by channel, not by user.
+  static const userId = 'anonymous';
 }

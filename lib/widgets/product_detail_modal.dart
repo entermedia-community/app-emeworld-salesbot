@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:eme_app_sdk/eme_app_sdk.dart';
+
 import '../theme/app_colors.dart';
 
 class ProductDetailModal extends StatefulWidget {
@@ -442,14 +443,12 @@ class _ProductDetailModalState extends State<ProductDetailModal> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(
-                          0xFF059669,
-                        ).withValues(alpha: isDark ? 0.15 : 0.08),
+                        color: const Color(0xFF059669)
+                            .withValues(alpha: isDark ? 0.15 : 0.08),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(
-                            0xFF059669,
-                          ).withValues(alpha: 0.25),
+                          color: const Color(0xFF059669)
+                              .withValues(alpha: 0.25),
                         ),
                       ),
                       child: Row(

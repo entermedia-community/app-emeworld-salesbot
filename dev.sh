@@ -16,4 +16,4 @@ while [[ $# -gt 0 ]]; do
 done
 
 
-flutter run -d web-server --dart-define=CONNECT_ENDPOINT=http://localhost:8080 --dart-define=eme_chatbot  --dart-define=BOT_NAME="EME SalesBot" --web-port=$PORT
+flutter run -d web-server --dart-define=SITEROOT=http://localhost:8080 --dart-define=SCENARIO=eme_chatbot --dart-define=BOT_NAME="EME SalesBot" --web-port=$PORT
