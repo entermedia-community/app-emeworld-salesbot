@@ -29,10 +29,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   String _channelId = '';
   bool _isConnecting = false;
   bool _resyncing = false;
+  // The salesperson's profile, as the server sends it on connect.
+  String _botName = SalesbotConfig.botName;
+  String? _avatarUrl;
   List<ChatMessage> _messages = [];
 
   static const _avatarColor = AppColors.primary;
-  static const _avatarInitials = 'ES';
+
+  String get _avatarInitials => _botName
+      .split(' ')
+      .where((word) => word.isNotEmpty)
+      .take(2)
+      .map((word) => word[0].toUpperCase())
+      .join();
 
   @override
   void initState() {
@@ -51,6 +60,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         'functionname': SalesbotConfig.functionName,
         ...?params,
       },
+      onResponse: _showSalesperson,
     );
     if (!mounted) return;
     if (channelId != _channelId) {
@@ -62,6 +72,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
     await _connectSocket(channelId);
     await _loadChatHistory(channelId);
+  }
+
+  /// Takes the header name and avatar from the connect response.
+  void _showSalesperson(Map<String, dynamic> response) {
+    final salesperson = response['salesperson'];
+    if (!mounted || salesperson is! Map) return;
+    final name = salesperson['name']?.toString().trim() ?? '';
+    final avatar = salesperson['avatar']?.toString() ?? '';
+    setState(() {
+      if (name.isNotEmpty) _botName = name;
+      if (avatar.isNotEmpty) {
+        _avatarUrl = Uri.parse(SalesbotConfig.siteRoot)
+            .resolve(avatar)
+            .toString();
+      }
+    });
+  }
+
+  /// The salesperson's picture, or their initials when there is none.
+  Widget _buildAvatar({required double radius, required double fontSize}) {
+    final initials = Center(
+      child: Text(
+        _avatarInitials,
+        style: GoogleFonts.plusJakartaSans(
+          fontWeight: FontWeight.w700,
+          color: _avatarColor,
+          fontSize: fontSize,
+        ),
+      ),
+    );
+    final url = _avatarUrl;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: _avatarColor.withValues(alpha: 0.2),
+      child: url == null
+          ? initials
+          : ClipOval(
+              child: Image.network(
+                url,
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stack) => initials,
+              ),
+            ),
+    );
   }
 
   Future<void> _initChatConnection() async {
@@ -288,18 +344,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         titleSpacing: 16,
         title: Row(
           children: [
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: _avatarColor.withValues(alpha: 0.2),
-              child: Text(
-                _avatarInitials,
-                style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w700,
-                  color: _avatarColor,
-                  fontSize: 13,
-                ),
-              ),
-            ),
+            _buildAvatar(radius: 19, fontSize: 13),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -307,7 +352,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    SalesbotConfig.botName,
+                    _botName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
@@ -476,18 +521,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               if (!isMe) ...[
-                CircleAvatar(
-                  radius: 14,
-                  backgroundColor: _avatarColor.withValues(alpha: 0.2),
-                  child: Text(
-                    _avatarInitials,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 10,
-                      color: _avatarColor,
-                    ),
-                  ),
-                ),
+                _buildAvatar(radius: 14, fontSize: 10),
                 const SizedBox(width: 8),
               ],
               Flexible(
