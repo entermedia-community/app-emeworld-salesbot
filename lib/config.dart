@@ -22,7 +22,8 @@ class SalesbotConfig {
   static var channelType =
       'agentonboarding'; // overridden by connectpublic.xconf
   /// Scenario the agent starts the conversation in.
-  static const scenario = 'eme_chatbot_welcome_menu';
+  static const scenario = 'eme_chatbot_visitor_chat';
+  static const functionName = 'eme_chatbot_visitor_chat_confirm';
 
   /// Name shown in the chat header.
   static const botName = String.fromEnvironment(

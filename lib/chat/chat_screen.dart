@@ -48,7 +48,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       params: {
         'channeltype': SalesbotConfig.channelType,
         'currentscenario': SalesbotConfig.scenario,
-        'functionname': 'eme_chatbot_welcome_menu',
+        'functionname': SalesbotConfig.functionName,
         ...?params,
       },
     );
@@ -153,7 +153,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       setState(() => outcome = mergeChatMessage(_messages, incomingMsg));
       switch (outcome) {
         case ChatMergeOutcome.added:
-          _scrollToBottom(onlyIf: follow || incomingMsg.isUser);
+          _scrollToBottom(onlyIf: follow || _isMine(incomingMsg));
         case ChatMergeOutcome.updated:
           _scrollToBottom(onlyIf: follow, animate: false);
         case ChatMergeOutcome.needsReload:
@@ -165,6 +165,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     });
   }
+
+  /// Whether the visitor wrote [message]. Not [ChatMessage.isUser], which
+  /// needs a signed-in user.
+  bool _isMine(ChatMessage message) => message.userId == SalesbotConfig.userId;
 
   /// Loads the history again after a missed patch, without moving the scroll.
   Future<void> _resyncHistory(String channelId) async {
@@ -455,7 +459,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Widget _buildMessageBubble(ChatMessage message, bool isDark) {
-    final isMe = message.isUser;
+    final isMe = _isMine(message);
     final timeStr = _formatTime(message.createdAt);
 
     return Padding(
