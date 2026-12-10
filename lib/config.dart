@@ -16,6 +16,10 @@ class SalesbotConfig {
   /// only [siteRoot] changes between deployments.
   static const connectEndpoint = 'chat/connectpublic.json';
 
+  /// Where forms the agent sends are posted back. The connect endpoint,
+  /// because `chat/changescenario.json` requires a login.
+  static const formPath = '/services/$connectEndpoint';
+
   /// Messages of a public channel, `services/` relative.
   static const historyEndpoint = 'chat/publichistory.json';
 

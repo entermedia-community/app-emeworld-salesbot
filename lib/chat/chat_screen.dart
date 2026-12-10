@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../config.dart';
 import '../theme/app_colors.dart';
 import '../widgets/agent_status_widgets.dart';
+import '../widgets/chat_form_card.dart';
 import '../widgets/delta_viewer.dart';
 import '../widgets/product_message_card.dart';
 
@@ -33,6 +34,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   String _botName = SalesbotConfig.botName;
   String? _avatarUrl;
   List<ChatMessage> _messages = [];
+  // Forms posted but not yet sent back by the server as submitted.
+  final Set<String> _sentForms = {};
 
   static const _avatarColor = AppColors.primary;
 
@@ -302,6 +305,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         e,
         stack,
         reason: 'Failed to send message over ChatSocketService',
+      );
+    }
+  }
+
+  /// Posts a filled-in form. The server sends the form back as submitted,
+  /// and its reply arrives on the socket.
+  Future<void> _submitForm(
+    ChatMessage message,
+    Map<String, dynamic> values,
+  ) async {
+    setState(() => _sentForms.add(message.messageId));
+    try {
+      await ChatSocketService().postChatLink(
+        SalesbotConfig.formPath,
+        channel: _channelId,
+        data: {...values, 'formmessageid': message.messageId},
+      );
+    } catch (e, stack) {
+      AppErrorHandler.recordNonFatal(
+        e,
+        stack,
+        reason: 'Error submitting chat form in salesbot',
+        customKeys: {'channelId': _channelId},
+      );
+      if (!mounted) return;
+      setState(() => _sentForms.remove(message.messageId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.redAccent,
+          content: Text('Could not send the form. Please try again.'),
+        ),
       );
     }
   }
@@ -756,7 +790,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     String timeStr,
     bool isDark,
   ) {
-    return const SizedBox();
+    // A submitted form is shown as its "label: value" lines.
+    if (message.formSubmitted) {
+      return _buildStandardBubble(
+        submittedFormText(message),
+        isMe,
+        timeStr,
+        isDark,
+      );
+    }
+    return ChatFormCard(
+      key: ValueKey('chat_form_${message.messageId}'),
+      message: message,
+      enabled: !_sentForms.contains(message.messageId),
+      onSubmit: (values) => _submitForm(message, values),
+    );
   }
 
   Widget _buildWelcomeBubble(
