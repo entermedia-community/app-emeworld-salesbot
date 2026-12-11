@@ -35,6 +35,14 @@ class SalesbotConfig {
     defaultValue: 'EME Sales',
   );
 
+  /// Id of the sales emeprofile that answers (`?profile=`). Empty means the
+  /// server's default.
+  static final profile = Uri.base.queryParameters['profile'] ?? '';
+
+  /// Origin of the page that embeds the chat (`?embed=`, set by
+  /// `web/embed.js`). Empty when the app is opened on its own.
+  static final embedOrigin = Uri.base.queryParameters['embed'] ?? '';
+
   /// Everyone chats as the shared `anonymous` user; there is no login. The
   /// server keeps visitors apart by channel, not by user.
   static const userId = 'anonymous';

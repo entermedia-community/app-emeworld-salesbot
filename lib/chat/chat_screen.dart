@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:eme_app_sdk/eme_app_sdk.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../config.dart';
+import '../embed_bridge.dart';
 import '../theme/app_colors.dart';
 import '../widgets/agent_status_widgets.dart';
 import '../widgets/chat_form_card.dart';
@@ -36,6 +38,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   List<ChatMessage> _messages = [];
   // Forms posted but not yet sent back by the server as submitted.
   final Set<String> _sentForms = {};
+  final EmbedBridge _embed = EmbedBridge();
 
   static const _avatarColor = AppColors.primary;
 
@@ -49,23 +52,39 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _embed.listen(_sendFromPage);
     _initChatConnection();
   }
 
+  /// Where this browser keeps the channel of the visitor's chat with the bot.
+  String get _channelKey => 'salesbot_channel_${SalesbotConfig.profile}';
+
   /// Opens a channel with the agent, connects the socket and loads history.
-  Future<void> _openChannel({Map<String, dynamic>? params}) async {
+  /// [resume] reopens an earlier channel instead of starting a new one.
+  Future<void> _openChannel({
+    Map<String, dynamic>? params,
+    String? resume,
+  }) async {
     final channelId = await ChatSocketService().connectChat(
       null,
       endpoint: SalesbotConfig.connectEndpoint,
       params: {
         'channeltype': SalesbotConfig.channelType,
-        'currentscenario': SalesbotConfig.scenario,
-        'functionname': SalesbotConfig.functionName,
+        if (SalesbotConfig.profile.isNotEmpty)
+          'profile': SalesbotConfig.profile,
+        // Naming a scenario or function makes the agent greet again, so a
+        // resumed chat sends neither.
+        'channel': ?resume,
+        if (resume == null) ...{
+          'currentscenario': SalesbotConfig.scenario,
+          'functionname': SalesbotConfig.functionName,
+        },
         ...?params,
       },
       onResponse: _showSalesperson,
     );
     if (!mounted) return;
+    _saveChannel(channelId);
     if (channelId != _channelId) {
       ChatSocketService().disconnect();
       setState(() {
@@ -75,6 +94,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
     await _connectSocket(channelId);
     await _loadChatHistory(channelId);
+  }
+
+  Future<void> _saveChannel(String channelId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_channelKey, channelId);
+    } catch (e) {
+      // Browsers can block storage in an iframe; the chat just won't resume.
+      debugPrint('Could not save the chat channel: $e');
+    }
+  }
+
+  /// The channel of an earlier visit, if the server still has its messages.
+  Future<String?> _savedChannel() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final channelId = prefs.getString(_channelKey);
+      if (channelId == null) return null;
+      return (await _fetchHistory(channelId)).isEmpty ? null : channelId;
+    } catch (e) {
+      debugPrint('Could not resume the chat: $e');
+      return null;
+    }
   }
 
   /// Takes the header name and avatar from the connect response.
@@ -126,7 +168,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _initChatConnection() async {
     setState(() => _isConnecting = true);
     try {
-      await _openChannel();
+      await _openChannel(resume: await _savedChannel());
+      if (mounted && ChatSocketService().isConnected) _embed.ready();
     } catch (e, stack) {
       debugPrint('Error establishing chat socket: $e');
       AppErrorHandler.recordNonFatal(
@@ -268,6 +311,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void dispose() {
     _socketSubscription?.cancel();
     ChatSocketService().disconnect();
+    _embed.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -289,7 +333,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
     setState(_messageController.clear);
+    _send(text);
+  }
 
+  /// A message from a button on the embedding page. Leaves whatever the
+  /// visitor is typing alone.
+  void _sendFromPage(String text) {
+    if (text.trim().isNotEmpty) _send(text.trim());
+  }
+
+  void _send(String text) {
     try {
       if (ChatSocketService().isConnected && _channelId.isNotEmpty) {
         ChatSocketService().sendMessage(
@@ -369,7 +422,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ? AppColors.darkCardBorder
         : AppColors.lightCardBorder;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
         elevation: 0,
@@ -408,6 +461,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           ],
         ),
+        actions: [
+          if (_embed.isEmbedded)
+            IconButton(
+              onPressed: _embed.close,
+              icon: const Icon(Icons.close_rounded),
+              tooltip: 'Close chat',
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -534,6 +595,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ),
         ],
       ),
+    );
+
+    // Key presses stay inside the iframe, so the page cannot see Escape.
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): _embed.close,
+      },
+      child: scaffold,
     );
   }
 
